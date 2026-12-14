@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Zuvira</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#12302B;--mist:#EDF3F1;--card:#fff;--line:#D3E0DB;--muted:#5B726C;--leaf:#1F7A5C;--sun:#F4B223;--onsun:#12302B;--me:#1F7A5C;--onme:#fff;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root{--ink:#E6F1EE;--mist:#0E1A18;--card:#15241F;--line:#254039;--muted:#93ADA6;--leaf:#4FC49A;--me:#4FC49A;--onme:#0E1A18;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--mist);color:var(--ink);font:16px/1.45 "Bricolage Grotesque",system-ui,sans-serif}
+button,input,textarea,select{font:inherit;color:inherit}
+.wrap{max-width:560px;margin:0 auto;padding:0 12px 96px}
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:11;background:var(--mist);padding:12px 0;display:flex;align-items:center;gap:10px;font-weight:800;font-size:22px}
+header span{font-weight:400;font-size:14px;color:var(--muted);margin-left:auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.av{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-weight:800;color:#fff;flex:none}
+.who{display:flex;gap:10px;align-items:center}
+.m{display:block;font-size:13px;color:var(--muted)}
+textarea,input,select{width:100%;border:1px solid var(--line);background:var(--mist);border-radius:10px;padding:10px 12px;outline:none}
+select{max-width:48%}
+textarea:focus,input:focus,button:focus-visible{outline:2px solid var(--leaf);outline-offset:1px}
+textarea{resize:vertical;min-height:70px}
+.btn{background:var(--sun);color:var(--onsun);border:0;border-radius:10px;padding:10px 16px;font-weight:600;cursor:pointer}
+.ghost{background:none;border:0;color:var(--muted);cursor:pointer;padding:6px 10px;border-radius:8px}
+.ghost.on{color:#D2453D;font-weight:600}
+.row{display:flex;gap:8px;align-items:center;margin-top:10px}
+.row .grow{flex:1}
+.post p{margin:10px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.post img{width:100%;border-radius:10px;display:block;margin-bottom:8px}
+.acts{display:flex;gap:4px;border-top:1px solid var(--line);padding-top:6px;flex-wrap:wrap}
+.cm{font-size:14px;padding:6px 0;border-top:1px solid var(--line)}
+nav{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;gap:4px;padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px));z-index:12}
+nav button{flex:1;max-width:180px;background:none;border:0;padding:10px;border-radius:10px;cursor:pointer;color:var(--muted);font-weight:600}
+nav button.on{background:var(--mist);color:var(--ink)}
+.chat{display:flex;gap:10px;align-items:center;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:8px;cursor:pointer}
+.msgs{display:flex;flex-direction:column;gap:6px;margin:12px 0}
+.b{max-width:80%;padding:8px 12px;border-radius:16px;background:var(--card);border:1px solid var(--line);overflow-wrap:anywhere}
+.b.me{align-self:flex-end;background:var(--me);color:var(--onme);border-color:var(--me)}
+.hero{padding:40px 0 16px}.hero h1{font-size:56px;line-height:1;margin:0 0 8px;font-weight:800}
+.hero p{color:var(--muted);margin:0 0 20px}
+.empty{color:var(--muted);text-align:center;padding:24px 0}
+.note{border-color:var(--sun)}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+/* STEP 1: paste your Supabase values here (Settings > API). Use the anon public key only. */
+var C={url:'https://uutrcrhjxhqmkibcqtig.supabase.co',key:'sb_publishable_NRBkxTbERtZJYD4ENx8SLw_tfx3cDFQ'};
+
+var sb,ME=null,PR=null,SUBBED=false,V={tab:'feed',open:{},draft:'',img:null,chat:null,msg:''};
+var COL=['#1F7A5C','#C4572B','#3B5BA9','#8A4BA0','#B0821B'];
+function $(i){return document.getElementById(i)}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function col(n){var h=0;for(var i=0;i<n.length;i++)h+=n.charCodeAt(i);return COL[h%COL.length]}
+function av(n){n=n||'?';return'<div class="av" style="background:'+col(n)+'">'+esc(n.charAt(0).toUpperCase())+'</div>'}
+function ago(t){var m=Math.max(1,Math.round((Date.now()-new Date(t))/6e4));return m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' d ago'}
+function head(s){return'<header>🌍 Zuvira<span>'+esc(s||'')+'</span></header>'}
+function nav(){return'<nav>'+[['feed','Feed'],['pages','Pages'],['chat','Chats'],['me','Profile']].map(function(t){return'<button data-a="tab" data-t="'+t[0]+'" class="'+(V.tab===t[0]?'on':'')+'">'+t[1]+'</button>'}).join('')+'</nav>'}
+function setup(){return head('Setup')+'<div class="card note"><b>Connect your database</b><p>Open this file and paste your Supabase Project URL and anon key into the lines at the top of the script (var C).</p></div>'}
+function authView(){return'<div class="hero"><h1>Zuvira</h1><p>Connect, chat, create and earn. Meet people from every country.</p></div><div class="card"><input id="nm" maxlength="40" placeholder="Your name (for new accounts)"><div class="row"><input id="em" type="email" autocomplete="email" placeholder="Email"></div><div class="row"><input id="pw" type="password" autocomplete="current-password" placeholder="Password (8 or more characters)"></div><div class="row"><button class="btn grow" data-a="login">Sign in</button><button class="ghost" data-a="signup">Create account</button></div></div>'}
+function asSel(l){if(!l.length)return'';return'<select id="as" aria-label="Post as"><option value="">As you</option>'+l.map(function(x){return'<option value="'+x.id+'">'+esc(x.name)+'</option>'}).join('')+'</select>'}
+
+function post(p){var pg=p.pages,au=(p.profiles||{}).display_name||'Member',nm=pg?pg.name:au,liked=p.likes.some(function(l){return l.user_id===ME.id}),h;
+h='<article class="card post"><div class="who">'+av(nm)+'<div><b>'+esc(nm)+(pg&&pg.verified?' ✓':'')+'</b><span class="m">'+(pg?'Page · by '+esc(au)+' · ':'')+ago(p.created_at)+'</span></div></div><p>'+esc(p.body)+'</p>'+(p.media_url?'<img alt="Photo posted by '+esc(au)+'" src="'+esc(p.media_url)+'">':'')+'<div class="acts"><button class="ghost'+(liked?' on':'')+'" data-a="like" data-id="'+p.id+'">'+(liked?'♥':'♡')+' '+p.likes.length+'</button><button class="ghost" data-a="cmt" data-id="'+p.id+'">💬 '+p.comments.length+'</button>'+(p.author_id===ME.id?'<button class="ghost" data-a="del" data-id="'+p.id+'">Delete</button>':'<button class="ghost" data-a="report" data-id="'+p.id+'">Report</button>')+'</div>';
+if(V.open[p.id]){p.comments.forEach(function(c){h+='<div class="cm"><b>'+esc((c.profiles||{}).display_name||'Member')+'</b> '+esc(c.body)+'</div>'});h+='<div class="row"><input id="ci'+p.id+'" data-cid="'+p.id+'" maxlength="500" placeholder="Write a comment"><button class="btn" data-a="send-cmt" data-id="'+p.id+'">Send</button></div>'}
+return h+'</article>'}
+
+async function feed(){
+var q=await Promise.all([sb.from('posts').select('id,body,media_url,created_at,author_id,profiles!author_id(display_name),pages!page_id(name,verified),likes(user_id),comments(id,body,profiles!author_id(display_name))').order('created_at',{ascending:false}).limit(40),sb.from('pages').select('id,name').eq('owner_id',ME.id)]);
+if(q[0].error)throw q[0].error;
+var h=head('Feed')+'<div class="card"><textarea id="pt" maxlength="2000" placeholder="What’s on your mind?">'+esc(V.draft)+'</textarea>'+(V.img?'<img alt="Selected photo" src="'+V.img.url+'" style="width:100%;border-radius:10px;margin-top:8px">':'')+'<div class="row"><label class="ghost" style="cursor:pointer">📷 Add photo<input id="ph" type="file" accept="image/*" hidden></label>'+asSel(q[1].data||[])+'<button class="btn" style="margin-left:auto" data-a="post">Post</button></div></div>';
+if(!q[0].data.length)h+='<div class="empty">No posts yet. Write the first one.</div>';
+q[0].data.forEach(function(p){h+=post(p)});return h}
+
+async function pages(){
+var r=await sb.from('pages').select('id,name,about,verified,page_follows(user_id)').order('created_at',{ascending:false}).limit(50);if(r.error)throw r.error;
+var h=head('Pages')+'<div class="card"><b>Create a Page</b><div class="row"><input id="pn" maxlength="60" placeholder="Page name (business, brand or group)"></div><div class="row"><input id="pa" maxlength="200" placeholder="What is this Page about?"></div><div class="row"><button class="btn" data-a="mkpage">Create Page</button></div></div>';
+if(!r.data.length)h+='<div class="empty">No Pages yet. Create the first one.</div>';
+r.data.forEach(function(g){var f=g.page_follows.some(function(x){return x.user_id===ME.id});h+='<div class="card"><div class="who">'+av(g.name)+'<div style="flex:1"><b>'+esc(g.name)+(g.verified?' ✓':'')+'</b><span class="m">'+g.page_follows.length+' followers</span></div><button class="btn" data-a="follow" data-id="'+g.id+'" data-f="'+(f?1:0)+'">'+(f?'Following':'Follow')+'</button></div><p class="m" style="margin:8px 0 0">'+esc(g.about)+'</p></div>'});return h}
+
+async function chats(){
+if(V.chat){var A=ME.id,B=V.chat.id,r=await sb.from('messages').select('sender_id,body,created_at').or('and(sender_id.eq.'+A+',recipient_id.eq.'+B+'),and(sender_id.eq.'+B+',recipient_id.eq.'+A+')').order('created_at',{ascending:true}).limit(200);if(r.error)throw r.error;
+var h='<header><button class="ghost" data-a="back" aria-label="Back to chats">←</button>'+av(V.chat.name)+esc(V.chat.name)+'</header><div class="msgs">';
+if(!r.data.length)h+='<div class="empty">No messages yet. Say hello.</div>';
+r.data.forEach(function(m){h+='<div class="b'+(m.sender_id===A?' me':'')+'">'+esc(m.body)+'</div>'});
+return h+'</div><div class="row"><input id="ch" maxlength="1000" placeholder="Message '+esc(V.chat.name)+'"><button class="btn" data-a="send-chat">Send</button></div>'}
+var p=await sb.from('profiles').select('id,display_name,country').neq('id',ME.id).order('created_at',{ascending:false}).limit(50);if(p.error)throw p.error;
+var s=head('Chats');if(!p.data.length)s+='<div class="empty">No other members yet. Invite a friend.</div>';
+p.data.forEach(function(u){s+='<button class="chat" data-a="open" data-id="'+u.id+'" data-n="'+esc(u.display_name)+'">'+av(u.display_name)+'<div><b>'+esc(u.display_name)+'</b><span class="m">'+esc(u.country||'')+'</span></div></button>'});return s}
+
+function me(){var p=PR||{};
+return head('Profile')+'<div class="card"><div class="who">'+av(p.display_name)+'<div><b style="font-size:20px">'+esc(p.display_name)+'</b><span class="m">@'+esc(p.username)+'</span></div></div><div class="row"><input id="dn" maxlength="40" value="'+esc(p.display_name)+'" placeholder="Display name"></div><div class="row"><input id="un" maxlength="30" value="'+esc(p.username)+'" placeholder="Username (3 to 30 characters)"></div><div class="row"><input id="co" maxlength="40" value="'+esc(p.country)+'" placeholder="Country"></div><div class="row"><textarea id="bio" maxlength="160" placeholder="Short bio">'+esc(p.bio)+'</textarea></div><div class="row"><button class="btn" data-a="saveme">Save profile</button><button class="ghost" data-a="out">Sign out</button></div></div>'}
+
+async function render(f){var a=$('app');
+if(!sb){a.innerHTML=setup();return}
+if(!ME){a.innerHTML=(V.msg?'<div class="card note">'+esc(V.msg)+'</div>':'')+authView();return}
+var h;try{h=V.tab==='feed'?await feed():V.tab==='pages'?await pages():V.tab==='chat'?await chats():me()}catch(e){h=head('')+'<div class="card note">Something went wrong: '+esc(e.message)+'</div>'}
+a.innerHTML=(V.msg?'<div class="card note">'+esc(V.msg)+'</div>':'')+h+nav();
+if(f&&$(f))$(f).focus();if(V.chat&&V.tab==='chat')window.scrollTo(0,document.body.scrollHeight)}
+
+async function setUser(s){ME=s?s.user:null;PR=null;
+if(ME){var r=await sb.from('profiles').select('*').eq('id',ME.id).single();PR=r.data;
+if(!SUBBED){SUBBED=true;sb.channel('inbox').on('postgres_changes',{event:'INSERT',schema:'public',table:'messages',filter:'recipient_id=eq.'+ME.id},function(p){if(V.tab==='chat'&&V.chat&&V.chat.id===p.new.sender_id)render('ch')}).subscribe()}}}
+
+document.addEventListener('click',async function(e){var b=e.target.closest('[data-a]');if(!b)return;var a=b.dataset.a,id=b.dataset.id,r;V.msg='';
+try{
+if(a==='login'||a==='signup'){var em=$('em').value.trim(),pw=$('pw').value;if(!em||pw.length<8){V.msg='Enter your email and a password of 8 or more characters.';return render()}
+if(a==='login'){r=await sb.auth.signInWithPassword({email:em,password:pw});if(r.error)throw r.error}
+else{r=await sb.auth.signUp({email:em,password:pw,options:{data:{name:$('nm').value.trim()||'New member'}}});if(r.error)throw r.error;if(!r.data.session){V.msg='Check your email to confirm your account, then sign in.';render()}}}
+else if(a==='out'){await sb.auth.signOut()}
+else if(a==='tab'){V.tab=b.dataset.t;V.chat=null;render()}
+else if(a==='post'){var t=$('pt').value.trim();if(!t&&!V.img)return;var url=null;
+if(V.img){var path=ME.id+'/'+Date.now()+'.jpg';r=await sb.storage.from('media').upload(path,V.img.blob,{contentType:'image/jpeg'});if(r.error)throw r.error;url=sb.storage.from('media').getPublicUrl(path).data.publicUrl}
+var as=$('as');r=await sb.from('posts').insert({author_id:ME.id,page_id:as&&as.value?as.value:null,body:t||'📷',media_url:url});if(r.error)throw r.error;V.draft='';V.img=null;render()}
+else if(a==='like'){r=b.classList.contains('on')?await sb.from('likes').delete().eq('post_id',id).eq('user_id',ME.id):await sb.from('likes').insert({post_id:id,user_id:ME.id});if(r.error)throw r.error;render()}
+else if(a==='cmt'){V.open[id]=!V.open[id];render(V.open[id]?'ci'+id:'')}
+else if(a==='send-cmt'){var v=$('ci'+id).value.trim();if(!v)return;r=await sb.from('comments').insert({post_id:id,author_id:ME.id,body:v});if(r.error)throw r.error;render('ci'+id)}
+else if(a==='del'){r=await sb.from('posts').delete().eq('id',id);if(r.error)throw r.error;render()}
+else if(a==='report'){r=await sb.from('reports').insert({reporter_id:ME.id,post_id:id,reason:'Reported by a member'});if(r.error)throw r.error;V.msg='Thanks. Your report was sent.';render()}
+else if(a==='mkpage'){var pn=$('pn').value.trim();if(!pn){$('pn').focus();return}r=await sb.from('pages').insert({owner_id:ME.id,name:pn,about:$('pa').value.trim()});if(r.error)throw r.error;render()}
+else if(a==='follow'){r=b.dataset.f==='1'?await sb.from('page_follows').delete().eq('page_id',id).eq('user_id',ME.id):await sb.from('page_follows').insert({page_id:id,user_id:ME.id});if(r.error)throw r.error;render()}
+else if(a==='open'){V.chat={id:id,name:b.dataset.n};render('ch')}
+else if(a==='back'){V.chat=null;render()}
+else if(a==='send-chat'){var m=$('ch').value.trim();if(!m)return;r=await sb.from('messages').insert({sender_id:ME.id,recipient_id:V.chat.id,body:m});if(r.error)throw r.error;render('ch')}
+else if(a==='saveme'){r=await sb.from('profiles').update({display_name:$('dn').value.trim()||PR.display_name,username:$('un').value.trim(),country:$('co').value.trim(),bio:$('bio').value.trim()}).eq('id',ME.id);if(r.error)throw r.error;await setUser({user:ME});V.msg='Profile saved.';render()}
+}catch(err){V.msg=err.message;render()}});
+document.addEventListener('input',function(e){if(e.target.id==='pt')V.draft=e.target.value});
+document.addEventListener('keydown',function(e){if(e.key!=='Enter'||e.shiftKey)return;var t=e.target,q;
+if(t.id==='ch')q='[data-a="send-chat"]';else if(t.dataset&&t.dataset.cid)q='[data-a="send-cmt"][data-id="'+t.dataset.cid+'"]';else if(t.id==='pw')q='[data-a="login"]';
+if(q)document.querySelector(q).click()});
+document.addEventListener('change',function(e){if(e.target.id!=='ph')return;var f=e.target.files[0];if(!f)return;var rd=new FileReader();rd.onload=function(){var im=new Image();im.onload=function(){var s=Math.min(1,900/im.width),c=document.createElement('canvas');c.width=im.width*s;c.height=im.height*s;c.getContext('2d').drawImage(im,0,0,c.width,c.height);c.toBlob(function(bl){V.img={blob:bl,url:URL.createObjectURL(bl)};render()},'image/jpeg',.75)};im.src=rd.result};rd.readAsDataURL(f)});
+
+(async function(){if((C.url+C.key).indexOf('PASTE')<0){sb=supabase.createClient(C.url,C.key);var s=await sb.auth.getSession();await setUser(s.data.session);sb.auth.onAuthStateChange(function(ev,ss){if(ev==='SIGNED_IN'||ev==='SIGNED_OUT'){setUser(ss).then(function(){render()})}})}render()})();
+</script>
+</body>
+</html>
